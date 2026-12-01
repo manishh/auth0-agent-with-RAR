@@ -1,10 +1,10 @@
 # Rich Authorization Requests (RAR) with Auth0
 
-## Why AI agents need RAR (Scope Vs RAR)
+## Why AI agents need RAR (Scope vs RAR)
 
 OAuth scopes such as `payments:write` name a category of access, like making payments, but they cannot say which payment, for how much, or to whom. A token with that scope can send any amount to anyone, any number of times, which makes it more like a blank check. 
 
-**Rich Authorization Requests** (RAR, defined in [RFC 9396](https://www.rfc-editor.org/rfc/rfc9396.html)) add an `authorization_details` parameter, a JSON array that describes the exact action, such as *"pay 50.00 USD to ABC Electricity Corp"*. Auth0 alows you to show those details to the user on the consent screen and copies them into the access token. Your API then enforces them, and it rejects any payment that differs from what the user approved. 
+**Rich Authorization Requests** (RAR, defined in [RFC 9396](https://www.rfc-editor.org/rfc/rfc9396.html)) add an `authorization_details` parameter, a JSON array that describes the exact action, such as *"pay 50.00 USD to ABC Electricity Corp"*. Auth0 allows you to show those details to the user on the consent screen, and it copies them into the access token. Your API then enforces them, and it rejects any payment that differs from what the user approved. 
 
 This repo contains a small Python demo that sends two requests through Pushed Authorization Requests (PAR). One asks for the plain OAuth scope and the other uses RAR. The demo compares the consent screens and tokens, and allows a demo payments API to try five payments with each token.
 
@@ -165,7 +165,8 @@ The [run_demo.py](run_demo.py) file holds the scenario as constants at the top (
 **The payments API** ([payments_api.py](payments_api.py)) verifies the token and then applies one rule.
 
 - If the token has no `authorization_details`, the `payments:write` scope allows any payment.
-- If the token has `authorization_details`, the payment must match a `payment_initiation` entry on amount, currency, and payee, and the token can pay only once.
+- If the token has `authorization_details`, it must contain exactly one entry. The consent screen shows only the first entry, so the API must not honor any other entry.
+- That entry must match the payment on amount, currency, and payee, and the token can pay only once.
 - Auth0 checks only the `type` of each object, so this API also validates the other fields against a strict schema.
 - The API remembers each used token by its `jti` claim (a unique token ID). Auth0 adds `jti` when the API uses the RFC 9068 JWT profile, which the setup guide selects.
 
@@ -174,7 +175,7 @@ The [run_demo.py](run_demo.py) file holds the scenario as constants at the top (
 - Secrets live only in `.env`. The demo hides the client secret, and it never prints a raw token.
 - PAR sends the request over the back channel, so the browser URL never carries the payment details.
 - PKCE (S256) and a random `state` protect the code flow, and the demo rejects a callback with a different `state`.
-- The callback server listens on `127.0.0.1` only (with Python's buil-in `HTTPServer`), serves one request, and gives up after 180 seconds.
+- The callback server listens on `127.0.0.1` only (with Python's built-in `HTTPServer`), serves one request, and gives up after 180 seconds.
 - Tokens are verified with PyJWT against the tenant's JWKS. The algorithm is pinned to `RS256`, and issuer and audience are checked.
 - The application can request only what its client grant lists (Per-app authorization).
 
@@ -217,6 +218,7 @@ The first check passes only if the app requires PAR. The script compares Auth0's
 | Auth0 reports an expired or invalid request after the browser opens | The `request_uri` lives 30 seconds. Let the demo open the browser, because copying the URL by hand is too slow. |
 | A token check fails on the audience | `AUTH0_AUDIENCE` must equal the API identifier exactly, including capital letters. |
 | `API: rejected (token has no jti claim ...)` in Part 3 | The API's **JSON Web Token (JWT) Profile** is still `Auth0`. Set it to `RFC 9068` (step 2 of the setup guide). |
+| `API: rejected (expected exactly one authorization_details entry)` in Part 3 | The RAR token carries more than one entry. The demo sends exactly one, so check that `RAR_DETAILS` in `run_demo.py` still holds a single entry. |
 | `extras/check_guardrails.py` fails its first check | **Require Pushed Authorization Requests (PAR)** is off for the application. |
 
 ## Clean up

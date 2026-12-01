@@ -4,7 +4,8 @@ DEMO-ONLY. A real API would run as an HTTP service and keep the used `jti`
 values in a database until the tokens expire.
 
 The rule it enforces:
-- Token with `authorization_details`: the payment must match an approved
+- Token with `authorization_details`: it must contain exactly one entry (the
+  consent screen shows only the first), the payment must match that
   `payment_initiation` entry exactly, and the token can pay only once. "Once"
   is tracked by the token's `jti` claim, which Auth0 adds when the API uses the
   RFC 9068 JWT profile (the default `Auth0` profile has no `jti`).
@@ -44,6 +45,10 @@ class PaymentsAPI:
             if "payments:write" in claims.get("scope", "").split():
                 return f"accepted by scope payments:write ({amount} {currency} to {creditor})"
             raise PaymentRejected("insufficient_scope", "token has neither payments:write nor authorization_details")
+
+        # The consent screen shows only the first entry, so the API must not honor any other entry.
+        if not isinstance(details, list) or len(details) != 1:
+            raise PaymentRejected("invalid_authorization_details", "expected exactly one authorization_details entry")
 
         jti = claims.get("jti")  # unique token ID, present with the RFC 9068 JWT profile
         if not isinstance(jti, str) or not jti:

@@ -169,6 +169,8 @@ All calls below can run in the browser from the Management API reference pages, 
 
    Auth0 fills this template with the first `authorization_details` object of the request, so the user sees the exact amount and recipient. The text appears below the custom title. The template names the fields of the `payment_initiation` type, so a different type needs its own partial.
 
+   > **Warning.** The template renders only the first entry. If a request carries more entries, Auth0 still copies all of them into the token, and the user does not see the extra ones on the consent screen. The demo's payments API therefore rejects any token that does not contain exactly one entry.
+
 ![RAR consent screen showing the custom title, the amount and recipient ("Pay 50.00 USD to ..."), and the "Approve payment" button](../media/RAR-customized-consent.png)
 
 ## Step 8. Create a test user
