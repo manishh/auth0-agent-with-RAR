@@ -26,9 +26,9 @@ ALLOWED_AMOUNT_FIELDS = {"amount", "currency"}
 class PaymentRejected(Exception):
     """A rejected payment, with a stable `code` the demo can assert on."""
 
-    def __init__(self, code, message):
+    def __init__(self, code, message=None):
         self.code = code
-        super().__init__(message)
+        super().__init__(message or code)
 
 
 class PaymentsAPI:
