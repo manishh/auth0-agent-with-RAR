@@ -56,23 +56,20 @@ class PaymentsAPI:
         if jti in self._used_jtis:
             raise PaymentRejected("already_used", "this authorization was already used once")
 
-        approved = [_validated(entry) for entry in details if entry.get("type") == PAYMENT_TYPE]
-        if not approved:
+        entry = details[0]
+        if not isinstance(entry, dict) or entry.get("type") != PAYMENT_TYPE:
             raise PaymentRejected("no_payment_authorization", f"token has no {PAYMENT_TYPE} entry")
+        entry = _validated(entry)  # strict schema check
 
         requested_amount = _decimal(amount)
-        reasons = []
-        for entry in approved:
-            if entry["creditorName"] != creditor:
-                reasons.append("creditor_mismatch")
-            elif (_decimal(entry["instructedAmount"]["amount"]) != requested_amount
-                  or entry["instructedAmount"]["currency"] != currency):
-                reasons.append("amount_mismatch")
-            else:
-                self._used_jtis.add(jti)
-                return f"accepted by authorization_details ({amount} {currency} to {creditor}, once)"
-
-        code = reasons[0] if len(approved) == 1 else "no_matching_authorization"
+        approved = entry["instructedAmount"]
+        if entry["creditorName"] != creditor:
+            code = "creditor_mismatch"
+        elif _decimal(approved["amount"]) != requested_amount or approved["currency"] != currency:
+            code = "amount_mismatch"
+        else:
+            self._used_jtis.add(jti)  # only a matching payment uses the authorization up
+            return f"accepted by authorization_details ({amount} {currency} to {creditor}, once)"
         raise PaymentRejected(code, f"payment does not match the approved authorization_details ({code})")
 
 
